@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kagome Kagome | ElijahAmogsus</title>
+  <style>
+    :root {
+      --base: #1e1e2e; --mantle: #181825; --surface0: #313244;
+      --surface1: #45475a; --text: #cdd6f4; --subtext0: #a6adc8;
+      --accent: #89b4fa; --crust: #11111b;
+    }
+
+    * { box-sizing: border-box; transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+
+    body {
+      margin: 0; min-height: 100vh; width: 100%; background-color: var(--base);
+      color: var(--text); font-family: monospace; display: flex; flex-direction: column;
+      align-items: center; padding: 25px 16px;
+    }
+
+    .theme-bar { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; align-items: center; }
+
+    .theme-btn, .accent-select {
+      background-color: var(--mantle); color: var(--text); border: 2px solid var(--surface1);
+      border-radius: 6px; padding: 6px 12px; font-family: monospace; font-weight: bold; cursor: pointer;
+    }
+
+    .theme-btn:hover, .theme-btn.active, .accent-select:hover, .accent-select:focus {
+      border-color: var(--accent); background-color: var(--surface0); outline: none;
+    }
+
+    h2 { color: var(--accent); margin-top: 0; text-align: center; font-size: clamp(1.3rem, 5vw, 1.6rem); }
+
+    .status {
+      margin: 8px 0 16px; font-size: 15px; font-weight: bold; text-align: center;
+      min-height: 24px; color: var(--text);
+    }
+
+    .arena {
+      position: relative; width: min(420px, 90vw); height: min(420px, 90vw);
+      border: 3px solid var(--accent); border-radius: 50%;
+      background: radial-gradient(circle, var(--mantle) 0%, var(--base) 80%);
+    }
+
+    .player {
+      position: absolute; width: 72px; height: 72px; margin: -36px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; user-select: none;
+    }
+    .player svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
+    .player .nm { font-size: 11px; font-weight: bold; color: var(--text); background: var(--crust); padding: 1px 6px; border-radius: 4px; margin-top: 2px; }
+    .player .reticle {
+      position: absolute; inset: -10px; border-radius: 50%;
+      border: 2px dashed transparent; pointer-events: none;
+    }
+    .player.aimable .reticle { border-color: var(--accent); animation: reticle-spin 4s linear infinite; }
+    @keyframes reticle-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .player.locked .reticle { border-style: solid; border-color: #a6e3a1; }
+    .player.locked { filter: drop-shadow(0 0 10px rgba(166,227,161,0.8)); }
+    .player.behind { animation: pulse 1s ease infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+    .target {
+      position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px;
+      pointer-events: none; display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.4s ease;
+    }
+    .target svg { width: 100%; height: 100%; }
+    .target.fade { opacity: 0.12; }
+    .target .beam {
+      position: absolute; left: 50%; top: 50%; width: 46%; height: 3px;
+      background: linear-gradient(90deg, rgba(137,180,250,0.9), transparent);
+      transform-origin: 0 50%; opacity: 0.9;
+    }
+
+    .timer {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -140px);
+      font-size: 22px; font-weight: bold; color: var(--accent);
+      text-shadow: 0 0 8px rgba(137,180,250,0.5); pointer-events: none;
+    }
+
+    .btn-row { display: flex; gap: 10px; margin: 18px 0 8px; flex-wrap: wrap; justify-content: center; }
+
+    .action-btn {
+      background: var(--accent); color: var(--crust); border: none; border-radius: 5px;
+      padding: 10px 18px; font-family: monospace; font-weight: bold; cursor: pointer; font-size: 15px;
+    }
+    .action-btn:hover { opacity: 0.85; }
+
+    .score { color: var(--subtext0); font-size: 13px; margin: 4px 0 14px; }
+
+    .yt-wrap { margin-top: 6px; width: min(420px, 90vw); transition: opacity 0.8s ease, visibility 0.8s ease; }
+    .yt-wrap iframe { width: 100%; aspect-ratio: 16/9; border: 2px solid var(--surface1); border-radius: 8px; }
+    .yt-wrap.faded { opacity: 0; visibility: hidden; height: 0; margin: 0; }
+    .yt-note { color: var(--subtext0); font-size: 12px; margin-top: 6px; text-align: center; }
+
+    a.back { margin-top: 25px; color: var(--accent); text-decoration: none; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="theme-bar">
+    <button class="theme-btn active" onclick="setTheme('mocha')">🌿 Mocha</button>
+    <button class="theme-btn" onclick="setTheme('macchiato')">🌺 Macchiato</button>
+    <button class="theme-btn" onclick="setTheme('frappe')">🪴 Frappé</button>
+    <button class="theme-btn" onclick="setTheme('latte')">🌻 Latte</button>
+    <select id="accentSelect" class="accent-select" onchange="setAccent(this.value)" aria-label="Accent Color">
+      <option value="rosewater">🌸 Rosewater</option>
+      <option value="flamingo">🦩 Flamingo</option>
+      <option value="pink">💖 Pink</option>
+      <option value="mauve">🔮 Mauve</option>
+      <option value="red">🍎 Red</option>
+      <option value="maroon">🍒 Maroon</option>
+      <option value="peach">🍑 Peach</option>
+      <option value="yellow">🍋 Yellow</option>
+      <option value="green">🍏 Green</option>
+      <option value="teal">🌊 Teal</option>
+      <option value="sky">☁️ Sky</option>
+      <option value="sapphire">💎 Sapphire</option>
+      <option value="blue" selected>💙 Blue</option>
+      <option value="lavender">🪻 Lavender</option>
+    </select>
+  </div>
+
+  <h2>🏮 Kagome Kagome</h2>
+  <div class="status" id="status">Press START — 26 seconds of spinning song, then guess who's behind you!</div>
+
+  <div class="arena" id="arena">
+    <div class="target" id="target">
+      <div class="beam" id="beam"></div>
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5" opacity="0.7"/>
+        <circle cx="50" cy="50" r="26" fill="none" stroke="var(--accent)" stroke-width="1.5" opacity="0.5"/>
+        <circle cx="50" cy="50" r="3" fill="var(--accent)"/>
+        <line x1="50" y1="4" x2="50" y2="20" stroke="var(--accent)" stroke-width="2"/>
+        <line x1="50" y1="80" x2="50" y2="96" stroke="var(--accent)" stroke-width="2"/>
+        <line x1="4" y1="50" x2="20" y2="50" stroke="var(--accent)" stroke-width="2"/>
+        <line x1="80" y1="50" x2="96" y2="50" stroke="var(--accent)" stroke-width="2"/>
+      </svg>
+    </div>
+    <div class="timer" id="timer"></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="action-btn" id="startBtn" onclick="startGame()">▶ START</button>
+    <button class="action-btn" onclick="showYt()">🎵 Show Player</button>
+  </div>
+  <div class="score" id="score">Wins: 0 &nbsp;•&nbsp; Losses: 0</div>
+
+  <div class="yt-wrap faded" id="ytWrap">
+    <div id="ytMount"></div>
+    <div class="yt-note">Song: Kagome Kagome — music cuts off at 26 seconds, then guess!</div>
+  </div>
+
+  <a class="back" href="/">← Back to Dev Hub</a>
+
+  <script>
+    /* ---------- Catppuccin theming (same as your other tools) ---------- */
+    const themes = {
+      mocha: {
+        base: '#1e1e2e', mantle: '#181825', surface0: '#313244', surface1: '#45475a', text: '#cdd6f4', subtext0: '#a6adc8', crust: '#11111b',
+        accents: { rosewater: '#f5e0dc', flamingo: '#f2cdcd', pink: '#f5c2e7', mauve: '#cba6f7', red: '#f38ba8', maroon: '#eba0ac', peach: '#fab387', yellow: '#f9e2af', green: '#a6e3a1', teal: '#94e2d5', sky: '#89dceb', sapphire: '#74c7ec', blue: '#89b4fa', lavender: '#b4befe' }
+      },
+      macchiato: {
+        base: '#24273a', mantle: '#1e2030', surface0: '#363a4f', surface1: '#494d64', text: '#cad3f5', subtext0: '#a5adcb', crust: '#181926',
+        accents: { rosewater: '#f4dbd6', flamingo: '#f0c6c6', pink: '#f5bde6', mauve: '#c6a0f6', red: '#ed8796', maroon: '#ee99a0', peach: '#f5a97f', yellow: '#eed49f', green: '#a6da95', teal: '#8bd5ca', sky: '#91d7e3', sapphire: '#7dc4e4', blue: '#8aadf4', lavender: '#b7bdf8' }
+      },
+      frappe: {
+        base: '#303446', mantle: '#292c3c', surface0: '#414559', surface1: '#51576d', text: '#c6d0f5', subtext0: '#a5adce', crust: '#232634',
+        accents: { rosewater: '#f2d5cf', flamingo: '#eebebe', pink: '#f4b8e4', mauve: '#ca9ee6', red: '#e78284', maroon: '#ea999c', peach: '#ef9f76', yellow: '#e5c890', green: '#a6d189', teal: '#81c8be', sky: '#99d1db', sapphire: '#85c1dc', blue: '#8caaee', lavender: '#babbf1' }
+      },
+      latte: {
+        base: '#eff1f5', mantle: '#e6e9ef', surface0: '#ccd0da', surface1: '#bcc0cc', text: '#4c4f69', subtext0: '#6c6f85', crust: '#eff1f5',
+        accents: { rosewater: '#dc8a78', flamingo: '#dd7878', pink: '#ea76cb', mauve: '#8839ef', red: '#d20f39', maroon: '#e64553', peach: '#fe640b', yellow: '#df8e1d', green: '#40a02b', teal: '#179299', sky: '#04a5e5', sapphire: '#209fb5', blue: '#1e66f5', lavender: '#7287fd' }
+      }
+    };
+
+    let currentTheme = localStorage.getItem('catppuccin-theme') || 'mocha';
+    let currentAccent = localStorage.getItem('catppuccin-accent') || 'blue';
+
+    function applyPalette() {
+      const p = themes[currentTheme] || themes.mocha;
+      const root = document.documentElement.style;
+      for (const [k, v] of Object.entries(p)) {
+        if (k !== 'accents') root.setProperty(`--${k}`, v);
+      }
+      root.setProperty('--accent', p.accents[currentAccent] || p.accents.blue);
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${currentTheme}'`)));
+      document.getElementById('accentSelect').value = currentAccent;
+    }
+
+    function setTheme(name) { currentTheme = name; localStorage.setItem('catppuccin-theme', name); applyPalette(); }
+    function setAccent(accent) { currentAccent = accent; localStorage.setItem('catppuccin-accent', accent); applyPalette(); }
+    applyPalette();
+
+    /* ---------- The 4 characters ---------- */
+    const CREW = [
+      { name: 'Pink',   body: '#ED54BA', shade: '#AC2BAD', visor: '#9DA4AA' },
+      { name: 'Blue',   body: '#132ED1', shade: '#09158C', visor: '#9DA4AA' },
+      { name: 'Orange', body: '#EF7D0D', shade: '#B33E15', visor: '#9DA4AA' },
+      { name: 'Purple', body: '#6B2FBB', shade: '#3B177C', visor: '#9DA4AA' }
+    ];
+
+    function crewSVG(c) {
+      return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <path fill="${c.shade}" d="M22 50 L22 22 Q22 12 32 12 Q42 12 42 22 L42 50 Z"/>
+        <rect x="6" y="22" width="10" height="24" rx="4" fill="${c.shade}"/>
+        <path fill="${c.body}" d="M14 20 Q14 8 32 8 Q50 8 50 20 L50 48 Q50 56 42 56 L22 56 Q14 56 14 48 Z"/>
+        <rect x="8" y="20" width="11" height="26" rx="5" fill="${c.body}"/>
+        <ellipse cx="40" cy="22" rx="12" ry="8" fill="${c.shade}"/>
+        <ellipse cx="41" cy="21" rx="10" ry="6.5" fill="${c.visor}"/>
+        <rect x="22" y="52" width="10" height="8" rx="3" fill="${c.shade}"/>
+        <rect x="32" y="52" width="10" height="8" rx="3" fill="${c.shade}"/>
+        <ellipse cx="44" cy="26" rx="7" ry="4.5" fill="#C4E4FF" opacity="0.55"/>
+      </svg>`;
+    }
+
+    /* ---------- Game ---------- */
+    const arena = document.getElementById('arena');
+    const statusEl = document.getElementById('status');
+    const scoreEl = document.getElementById('score');
+    const targetEl = document.getElementById('target');
+    const beamEl = document.getElementById('beam');
+    const timerEl = document.getElementById('timer');
+    const N = 4;
+    const TWO_PI = Math.PI * 2;
+    const ROUND_MS = 26000;        // <-- music + spin stops here
+    let players = [];
+    let angle = 0;
+    let rafId = null;
+    let stopTimer = null;
+    let tickTimer = null;
+    let phase = 'idle';            // idle | circling | guessing | done
+    let behindIdx = -1;
+    let wins = 0, losses = 0;
+
+    function buildCircle() {
+      players.forEach(p => p.remove());
+      players = [];
+      for (let i = 0; i < N; i++) {
+        const c = CREW[i];
+        const d = document.createElement('div');
+        d.className = 'player';
+        d.innerHTML = crewSVG(c) + `<div class="nm">${c.name}</div><div class="reticle"></div>`;
+        d.onclick = () => guess(i);
+        arena.appendChild(d);
+        players.push(d);
+      }
+      layout();
+    }
+
+    function playerAngle(i) { return angle + (i / N) * TWO_PI; }
+
+    function layout() {
+      const R = arena.clientWidth / 2 - 40;
+      players.forEach((p, i) => {
+        const a = playerAngle(i);
+        p.style.left = (50 + Math.cos(a) * (R / arena.clientWidth) * 100) + '%';
+        p.style.top  = (50 + Math.sin(a) * (R / arena.clientWidth) * 100) + '%';
+      });
+    }
+
+    function spin() {
+      angle += 0.012;
+      layout();
+      beamEl.style.transform = `rotate(${(angle * 180 / Math.PI) % 360}deg)`;
+      if (phase === 'circling') rafId = requestAnimationFrame(spin);
+    }
+
+    // fair: answer depends only on rotation angle at stop time
+    function computeBehind() {
+      let best = 0, bestDiff = Infinity;
+      for (let i = 0; i < N; i++) {
+        let a = ((playerAngle(i) % TWO_PI) + TWO_PI) % TWO_PI;
+        let diff = Math.abs(a - 1.5 * Math.PI);
+        diff = Math.min(diff, TWO_PI - diff);
+        if (diff < bestDiff) { bestDiff = diff; best = i; }
+      }
+      return best;
+    }
+
+    function startGame() {
+      if (phase === 'circling' || phase === 'guessing') return;
+      buildCircle();
+      targetEl.classList.remove('fade');
+      players.forEach(p => p.classList.remove('locked', 'aimable', 'behind'));
+      phase = 'circling';
+      spin();
+
+      document.getElementById('ytWrap').classList.add('faded');
+      if (ytPlayer && ytPlayer.playVideo) {
+        ytPlayer.seekTo(0);
+        ytPlayer.playVideo();
+      }
+
+      // countdown display + hard stop at 26s
+      const t0 = Date.now();
+      timerEl.textContent = '26';
+      tickTimer = setInterval(() => {
+        const left = Math.max(0, Math.ceil((ROUND_MS - (Date.now() - t0)) / 1000));
+        timerEl.textContent = left;
+      }, 250);
+      stopTimer = setTimeout(stopCircle, ROUND_MS);
+    }
+
+    function stopCircle() {
+      if (phase !== 'circling') return;
+      clearInterval(tickTimer);
+      clearTimeout(stopTimer);
+      timerEl.textContent = '';
+      cancelAnimationFrame(rafId);
+      phase = 'guessing';
+      if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+      behindIdx = computeBehind();
+      players.forEach(p => p.classList.add('aimable'));
+      statusEl.textContent = '⏹ The music stopped! Who is BEHIND you? Tap a character to lock on.';
+    }
+
+    function guess(i) {
+      if (phase !== 'guessing') return;
+      phase = 'done';
+      players.forEach(p => p.classList.remove('aimable'));
+      players[i].classList.add('locked');
+      players[behindIdx].classList.add('behind');
+
+      beamEl.style.transform = `rotate(${playerAngle(i) * 180 / Math.PI}deg)`;
+      targetEl.classList.remove('fade');
+
+      const chosen = CREW[i], actual = CREW[behindIdx];
+      if (i === behindIdx) {
+        wins++;
+        statusEl.textContent = `🎯 Direct hit! ${actual.name} was behind you. Press START for another round.`;
+      } else {
+        losses++;
+        statusEl.textContent = `💥 Missed — ${actual.name} was behind (you aimed at ${chosen.name}). Press START to retry.`;
+      }
+      scoreEl.textContent = `Wins: ${wins} &nbsp;•&nbsp; Losses: ${losses}`;
+    }
+
+    window.addEventListener('resize', () => { if (players.length) layout(); });
+
+    /* ---------- YouTube IFrame API ---------- */
+    let ytPlayer = null;
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytPlayer = new YT.Player('ytMount', {
+        videoId: 'Tm0QIrbx6nE',
+        events: {
+          onStateChange: function (e) {
+            // safety net: if the video ends on its own before 26s, stop the round too
+            if (e.data === YT.PlayerState.ENDED) stopCircle();
+          }
+        }
+      });
+    };
+
+    (function () {
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(s);
+    })();
+
+    function showYt() {
+      document.getElementById('ytWrap').classList.toggle('faded');
+    }
+
+    buildCircle();
+  </script>
+</body>
+</html>
